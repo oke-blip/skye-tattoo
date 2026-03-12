@@ -40,7 +40,7 @@ type MaleBodyProps = React.ComponentProps<"group"> & {
   onBodyClick?: (hit: BodyClickEvent) => void;
 };
 
-function applyGrayscale(shader: THREE.Shader) {
+function applyGrayscale(shader: { fragmentShader: string }) {
   shader.fragmentShader = shader.fragmentShader.replace(
     "#include <map_fragment>",
     `

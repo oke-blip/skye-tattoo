@@ -49,9 +49,10 @@ export function Model({
   const meshRef = useRef<THREE.Mesh | null>(null)
 
   const baseScale = decalScale?.[0] ?? 0.4
+  const img = texture && (texture as THREE.Texture & { image?: { width?: number; height?: number } }).image
   const textureAspect =
-    texture && texture.image && texture.image.height && texture.image.width
-      ? texture.image.height / texture.image.width
+    img && typeof img.width === 'number' && typeof img.height === 'number' && img.width > 0
+      ? img.height / img.width
       : 1
   // Preserve original image aspect ratio and use a tuned depth
   // to wrap around curved limbs without projecting through to the back side.

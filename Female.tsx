@@ -21,13 +21,14 @@ type GLTFResult = GLTF & {
   materials: {
     ['Scene_-_Root']: THREE.MeshStandardMaterial
   }
-  animations: GLTFAction[]
+  animations: THREE.AnimationClip[]
 }
 
-export function Model(props: JSX.IntrinsicElements['group']) {
+export function Model(props: React.ComponentProps<'group'>) {
   const { scene } = useGLTF('/female.glb')
   const clone = React.useMemo(() => SkeletonUtils.clone(scene), [scene])
-  const { nodes, materials } = useGraph(clone) as GLTFResult
+  const graph = useGraph(clone as THREE.Object3D) as unknown as GLTFResult
+  const { nodes, materials } = graph
   return (
     <group {...props} dispose={null}>
       <group scale={0.01}>
