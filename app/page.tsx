@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import {
   Instagram,
   MapPin,
@@ -5,18 +7,70 @@ import {
   ChevronRight,
   Sparkles,
 } from "lucide-react";
-import BookingForm from "./components/BookingForm";
 import Navbar from "./components/Navbar";
 import ArtistImage from "./components/ArtistImage";
+import PortfolioGallery from "../src/components/PortfolioGallery";
 
-const portfolioItems = [
-  { title: "Black & Grey", style: "bg-neutral-800" },
-  { title: "Fine Line", style: "bg-neutral-800" },
-  { title: "Realism", style: "bg-neutral-800" },
-  { title: "Japanese", style: "bg-neutral-800" },
-  { title: "Minimalist", style: "bg-neutral-800" },
-  { title: "Custom", style: "bg-neutral-800" },
-];
+type PortfolioCategory = {
+  id: string;
+  title: string;
+  cover: string | null;
+  images: string[];
+};
+
+function formatPortfolioTitle(folderName: string): string {
+  return folderName
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(" ")
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+function getPortfolioData(): PortfolioCategory[] {
+  const portfolioDir = path.join(
+    process.cwd(),
+    "public",
+    "images",
+    "Tattoo Preview"
+  );
+
+  if (!fs.existsSync(portfolioDir)) {
+    return [];
+  }
+
+  const entries = fs.readdirSync(portfolioDir);
+  const categories: PortfolioCategory[] = [];
+
+  for (const entry of entries) {
+    const fullPath = path.join(portfolioDir, entry);
+    if (!fs.statSync(fullPath).isDirectory()) continue;
+
+    const files = fs.readdirSync(fullPath);
+    const imageFiles = files
+      .filter((file) => file.toLowerCase().endsWith(".png"))
+      .sort();
+
+    if (imageFiles.length === 0) continue;
+
+    const images = imageFiles.map((file) => {
+      const folderSegment = encodeURIComponent(entry);
+      const fileSegment = encodeURIComponent(file);
+      return `/images/Tattoo%20Preview/${folderSegment}/${fileSegment}`;
+    });
+
+    categories.push({
+      id: entry,
+      title: formatPortfolioTitle(entry),
+      cover: images[0] ?? null,
+      images,
+    });
+  }
+
+  return categories;
+}
 
 const artists = [
   { id: "felix", name: "Felix", specialization: "The Master of Realism", image: "" },
@@ -25,6 +79,8 @@ const artists = [
 ];
 
 export default function Home() {
+  const portfolioData = getPortfolioData();
+
   return (
     <div className="min-h-screen bg-neutral-950 text-neutral-100">
       <Navbar />
@@ -72,18 +128,7 @@ export default function Home() {
               bold realism.
             </p>
           </div>
-          <div className="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-6">
-            {portfolioItems.map((item) => (
-              <div
-                key={item.title}
-                className={`aspect-[3/4] rounded-xl ${item.style} flex items-end justify-center p-4 ring-1 ring-neutral-700/50 transition hover:ring-amber-500/30`}
-              >
-                <span className="text-sm font-medium text-neutral-500">
-                  {item.title}
-                </span>
-              </div>
-            ))}
-          </div>
+          <PortfolioGallery portfolioData={portfolioData} />
         </div>
       </section>
 

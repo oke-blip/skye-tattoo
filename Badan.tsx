@@ -28,47 +28,67 @@ type GLTFResult = GLTF & {
 
 export type TattooModelProps = React.ComponentProps<'group'> & {
   tattooUrl?: string
-  decalPosition?: [number, number, number]
   decalScale?: [number, number, number]
-  decalRotation?: [number, number, number]
+  tattooRotation?: number
+  tattooOpacity?: number
 }
 
 export function Model({
   tattooUrl,
   decalScale,
+  tattooRotation = 0,
+  tattooOpacity = 1,
   ...props
 }: TattooModelProps) {
   const { nodes, materials } = useGLTF('/3D/badan.glb') as unknown as GLTFResult
   const texture = tattooUrl ? useTexture(tattooUrl) : null
 
-  const [decalPosition, setDecalPosition] = useState<[number, number, number]>([0, 1, 0.4])
-  const [decalRotation, setDecalRotation] = useState<[number, number, number]>([0, 0, 0])
+  const [decalPos, setDecalPos] = useState<[number, number, number]>([0, 1, 0.5])
+  const [decalNormal, setDecalNormal] = useState<[number, number, number]>([0, 0, 1])
 
   const meshRef = useRef<THREE.Mesh | null>(null)
 
-  const finalScale: [number, number, number] = decalScale ?? [0.4, 0.4, 0.4]
+  const baseScale = decalScale?.[0] ?? 0.4
+  const textureAspect =
+    texture && texture.image && texture.image.height && texture.image.width
+      ? texture.image.height / texture.image.width
+      : 1
+  // Preserve original image aspect ratio and use a tuned depth
+  // to wrap around curved limbs without projecting through to the back side.
+  const finalScale: [number, number, number] = [
+    baseScale,
+    baseScale * textureAspect,
+    baseScale * 0.65,
+  ]
 
   const handlePointerDown = (e: any) => {
     if (!texture || !meshRef.current) return
     e.stopPropagation()
 
-    // Convert world point to local point
     const localPoint = meshRef.current.worldToLocal(e.point.clone())
-
-    // Convert world normal to local normal
-    const localNormal = e.face?.normal.clone() ?? new THREE.Vector3(0, 0, 1)
+    const faceNormal = e.face?.normal.clone() ?? new THREE.Vector3(0, 0, 1)
     const normalMatrix = new THREE.Matrix3().getNormalMatrix(meshRef.current.matrixWorld).invert()
-    localNormal.applyMatrix3(normalMatrix).normalize()
+    faceNormal.applyMatrix3(normalMatrix).normalize()
 
-    // Calculate rotation in local space using a dummy object
-    const dummy = new THREE.Object3D()
-    dummy.position.copy(localPoint)
-    const target = localPoint.clone().add(localNormal)
-    dummy.lookAt(target)
-
-    setDecalPosition([localPoint.x, localPoint.y, localPoint.z])
-    setDecalRotation([dummy.rotation.x, dummy.rotation.y, dummy.rotation.z])
+    setDecalPos([localPoint.x, localPoint.y, localPoint.z])
+    setDecalNormal([faceNormal.x, faceNormal.y, faceNormal.z])
   }
+
+  // Compute final rotation reactively from stored point/normal + UI rotation
+  const dummy = new THREE.Object3D()
+  dummy.position.set(...decalPos)
+  const target = new THREE.Vector3(
+    decalPos[0] + decalNormal[0],
+    decalPos[1] + decalNormal[1],
+    decalPos[2] + decalNormal[2],
+  )
+  dummy.lookAt(target)
+  dummy.rotateZ((tattooRotation * Math.PI) / 180)
+  const finalRotation: [number, number, number] = [
+    dummy.rotation.x,
+    dummy.rotation.y,
+    dummy.rotation.z,
+  ]
 
   return (
     <group {...props} dispose={null}>
@@ -87,19 +107,24 @@ export function Model({
         {texture && (
           <>
             <Decal
-              position={decalPosition}
-              rotation={decalRotation}
+              position={decalPos}
+              rotation={finalRotation}
               scale={finalScale}
             >
-              <meshBasicMaterial
+              <meshStandardMaterial
                 map={texture}
-                transparent
-                polygonOffset
-                polygonOffsetFactor={-1}
-                depthTest
+                transparent={true}
+                polygonOffset={true}
+                polygonOffsetFactor={-4}
+                depthTest={true}
+                depthWrite={false}
+                roughness={0.8}
+                metalness={0.1}
+                opacity={tattooOpacity}
+                side={THREE.FrontSide}
               />
             </Decal>
-            <mesh position={decalPosition}>
+            <mesh position={decalPos}>
               <sphereGeometry args={[0.02, 16, 16]} />
               <meshBasicMaterial color="red" depthTest={false} />
             </mesh>
